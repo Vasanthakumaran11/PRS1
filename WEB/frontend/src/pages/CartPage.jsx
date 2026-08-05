@@ -6,8 +6,10 @@ import { getProductDetailUrl, getPlatformBadge } from '../utils/productUtils';
 import ProductCard from '../components/ProductCard';
 import { mockProducts } from '../data/mockData';
 import { toast } from 'react-hot-toast';
+import { useAuth } from '../context/AuthContext';
 
 const CartPage = () => {
+  const { isAuthenticated, openAuthModal } = useAuth();
   const [cartItems, setCartItems] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showDecisionBox, setShowDecisionBox] = useState(false);
@@ -117,6 +119,10 @@ const CartPage = () => {
   }, 0);
 
   const startDecisionFlow = () => {
+    if (!isAuthenticated) {
+      openAuthModal('Sign in to get a purchase recommendation.');
+      return;
+    }
     setShowDecisionBox(true);
     setDecisionStage(1);
   };

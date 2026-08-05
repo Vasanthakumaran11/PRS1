@@ -1,49 +1,42 @@
 import React, { useState, useEffect } from 'react';
-import { User, Mail, Calendar, Settings, Edit3, Shield, Package, MapPin } from 'lucide-react';
+import { User, Phone, Calendar, Settings, Edit3, Shield, Package, MapPin } from 'lucide-react';
 import { productAPI, authAPI, reviewAPI } from '../services/api';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 const ProfilePage = () => {
+  const { isAuthenticated, openAuthModal } = useAuth();
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
-  const navigate = useNavigate();
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      setIsLoading(false);
+      openAuthModal('Sign in to view your profile.');
+      return;
+    }
+
     const fetchProfile = async () => {
       try {
-        // Check if user is logged in
-        const isAuthenticated = localStorage.getItem('isAuthenticated');
-        const token = localStorage.getItem('token');
-        
-        if (!isAuthenticated || !token) {
-          navigate('/login');
-          return;
-        }
-        
         setIsLoading(true);
         const response = await authAPI.getMe();
         setUser(response.data);
       } catch (error) {
         console.error("Error fetching profile:", error);
-        // If token is invalid, redirect to login
-        if (error.response?.status === 401 || error.response?.status === 403) {
-          localStorage.removeItem('token');
-          localStorage.removeItem('isAuthenticated');
-          navigate('/login');
-        }
       } finally {
         setIsLoading(false);
       }
     };
     fetchProfile();
-  }, [navigate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated]);
 
   if (isLoading) {
     return <div className="pt-24 text-center min-h-screen">Loading Profile...</div>;
   }
 
   if (!user) {
-    return <div className="pt-24 text-center min-h-screen">User Not Found. Please log in.</div>;
+    return <div className="pt-24 text-center min-h-screen">Please sign in to view your profile.</div>;
   }
 
   return (
@@ -64,7 +57,7 @@ const ProfilePage = () => {
                </div>
                
                <h2 className="text-3xl font-extrabold text-gray-900 dark:text-gray-100 mb-1">{user.name}</h2>
-               <p className="text-gray-500 dark:text-gray-400 font-medium mb-6">{user.email}</p>
+               <p className="text-gray-500 dark:text-gray-400 font-medium mb-6">{user.phone}</p>
                
                <div className="flex flex-col gap-3 mb-8">
                   <div className="bg-yellow-50 px-4 py-2 rounded-xl text-yellow-700 font-bold border border-yellow-100 flex items-center justify-center">

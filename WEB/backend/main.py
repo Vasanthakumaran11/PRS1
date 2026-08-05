@@ -71,8 +71,18 @@ app.include_router(wishlist.router)
 # ---------------------------------------------------------------------------
 @app.on_event("startup")
 def startup_event():
+    # Drop the old email-based unique index left over from password auth, if present.
+    # New customer docs have no "email" field, and Mongo treats that as null for
+    # every doc, so the stale index would reject every signup after the first.
+    existing_indexes = customers_col().index_information()
+    if "email_1" in existing_indexes:
+        customers_col().drop_index("email_1")
+
     # Create unique indexes
-    customers_col().create_index("email", unique=True)
+    # sparse=True: old pre-OTP accounts have no "phone" field at all, so they
+    # must be excluded from the uniqueness check (otherwise every one of them
+    # collides as phone: null).
+    customers_col().create_index("phone", unique=True, sparse=True)
     customers_col().create_index("customerId", unique=True)
     products_col().create_index("productId", unique=True)
     reviews_col().create_index([("productId", 1), ("customerId", 1)], unique=True)

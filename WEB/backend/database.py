@@ -46,3 +46,6 @@ def cart_col() -> Collection:
 
 def purchase_preferences_col() -> Collection:
     return _db["purchase_preferences"]
+
+def otp_col() -> Collection:
+    return _db["otps"]

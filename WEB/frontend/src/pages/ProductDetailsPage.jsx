@@ -4,11 +4,13 @@ import { Star, ShoppingCart, X, CheckCircle, ThumbsUp, ChevronRight } from 'luci
 import { toast } from 'react-hot-toast';
 import { productAPI, reviewAPI, cartAPI } from '../services/api';
 import { getPlatformBadge, getProductDetailUrl } from '../utils/productUtils';
+import { useAuth } from '../context/AuthContext';
 
 const ProductDetailsPage = () => {
   const { productId } = useParams();
   const navigate = useNavigate();
-  
+  const { isAuthenticated, openAuthModal } = useAuth();
+
   const [product, setProduct] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -389,8 +391,14 @@ const ProductDetailsPage = () => {
               </div>
 
               <div className="flex flex-col sm:flex-row gap-4 w-full justify-center">
-                <button 
-                  onClick={() => setReviewViewMode('write')}
+                <button
+                  onClick={() => {
+                    if (!isAuthenticated) {
+                      openAuthModal('Sign in to write a review.');
+                      return;
+                    }
+                    setReviewViewMode('write');
+                  }}
                   className="px-8 py-4 bg-teal-700 text-white font-bold rounded-xl hover:bg-teal-800 dark:bg-teal-700 dark:text-white dark:hover:bg-teal-800 transition-all shadow-md text-lg"
                 >
                   Write a Review

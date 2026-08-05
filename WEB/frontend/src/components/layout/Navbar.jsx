@@ -5,41 +5,22 @@ import { toast } from 'react-hot-toast';
 import HelpDropdown from './HelpDropdown';
 import GuideModal from './GuideModal';
 import { mockProducts } from '../../data/mockData';
-import { cartAPI, authAPI, productAPI } from '../../services/api';
+import { cartAPI, productAPI } from '../../services/api';
 import { getProductDetailUrl } from '../../utils/productUtils';
+import { useAuth } from '../../context/AuthContext';
 
-const Navbar = ({ onLogout }) => {
+const Navbar = () => {
+  const { isAuthenticated, userName: authUserName, logout, openAuthModal } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchResults, setShowSearchResults] = useState(false);
   const [cartCount, setCartCount] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
-  const [userName, setUserName] = useState(localStorage.getItem('userName') || 'User');
-  
+  const userName = authUserName || 'User';
+
   // Theme & Language
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'light');
   const [language, setLanguage] = useState(localStorage.getItem('language') || 'en');
-
-  // Fetch user name from API on component mount
-  useEffect(() => {
-    const fetchUserName = async () => {
-      try {
-        const response = await authAPI.getMe();
-        const name = response.data.name;
-        setUserName(name);
-        localStorage.setItem('userName', name);
-      } catch (error) {
-        console.error("Error fetching user name:", error);
-        // Fallback to localStorage value if API fails
-        setUserName(localStorage.getItem('userName') || 'User');
-      }
-    };
-    
-    const isAuthenticated = localStorage.getItem('isAuthenticated') === 'true';
-    if (isAuthenticated) {
-      fetchUserName();
-    }
-  }, []);
 
   useEffect(() => {
     if (theme === 'dark') {
@@ -81,7 +62,7 @@ const Navbar = ({ onLogout }) => {
   }[language];
 
   // Profile & User State
-  const isLoggedIn = true; // Guaranteed true since Navbar only renders when authenticated via App.jsx
+  const isLoggedIn = isAuthenticated;
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef(null);
   
@@ -291,11 +272,10 @@ const Navbar = ({ onLogout }) => {
   const handleLogout = () => {
     setProfileOpen(false);
     toast.success(language === 'ta' ? 'வெற்றிகரமாக வெளியேறினீர்' : 'Logged out successfully');
-    localStorage.clear(); // Clear all user data
-    if (onLogout) onLogout();
+    logout();
   };
 
-  const handleLogin = () => {};
+  const handleLogin = () => openAuthModal();
 
   const handleLangChange = (lang) => {
     setLanguage(lang);

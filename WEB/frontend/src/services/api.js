@@ -23,20 +23,18 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
-      // Check if it's NOT a login/register request
-      const isAuthRequest = error.config && error.config.url && 
-        (error.config.url.includes('/login') || error.config.url.includes('/register'));
-      
+      // Check if it's NOT an OTP request (those are pre-login, 401 there just means bad OTP)
+      const isAuthRequest = error.config && error.config.url &&
+        (error.config.url.includes('/send-otp') || error.config.url.includes('/verify-otp'));
+
       if (!isAuthRequest) {
         localStorage.removeItem('isAuthenticated');
         localStorage.removeItem('token');
         localStorage.removeItem('customerId');
         localStorage.removeItem('userName');
-        
-        // Redirect to login page if we aren't already there
-        if (!window.location.pathname.includes('/login') && !window.location.pathname.includes('/signup')) {
-          window.location.href = '/login';
-        }
+
+        // No login page to redirect to anymore - surface the sign-in overlay instead.
+        window.dispatchEvent(new CustomEvent('auth:required'));
       }
     }
     return Promise.reject(error);
@@ -44,8 +42,8 @@ api.interceptors.response.use(
 );
 
 export const authAPI = {
-  register: (data) => api.post('/register', data),
-  login: (data) => api.post('/login', data),
+  sendOtp: (data) => api.post('/send-otp', data),
+  verifyOtp: (data) => api.post('/verify-otp', data),
   getMe: () => api.get('/me'),
 };
 

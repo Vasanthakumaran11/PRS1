@@ -1,10 +1,11 @@
 """
-routes/auth.py - Authentication routes with JWT.
+routes/auth.py - Phone + OTP authentication.
 
-POST /register       - Create a new customer account
-POST /login          - Authenticate and return JWT token
+POST /send-otp       - Send (mock) OTP to a phone number
+POST /verify-otp     - Verify OTP; creates the account on first success, returns JWT
 GET  /me             - Get current authenticated user info
 """
+import random
 import uuid
 from datetime import datetime, timedelta
 from typing import Optional
@@ -12,25 +13,16 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, status, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 
-from database import customers_col
-from models.customer import CustomerRegister, CustomerLogin, TokenResponse, CustomerOut
+from database import customers_col, otp_col
+from models.customer import SendOTPRequest, VerifyOTPRequest, TokenResponse, CustomerOut
 from config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
 
 router = APIRouter(tags=["Authentication"])
 
-# Password hashing
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 security = HTTPBearer()
 
-
-def hash_password(plain: str) -> str:
-    return pwd_context.hash(plain)
-
-
-def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
+OTP_TTL_MINUTES = 5
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
@@ -63,61 +55,68 @@ def get_current_customer(credentials: HTTPAuthorizationCredentials = Depends(sec
 
 
 # ---------------------------------------------------------------------------
-# POST /register
+# POST /send-otp
 # ---------------------------------------------------------------------------
-@router.post("/register", status_code=status.HTTP_201_CREATED, response_model=TokenResponse)
-def register(data: CustomerRegister):
-    col = customers_col()
+@router.post("/send-otp")
+def send_otp(data: SendOTPRequest):
+    phone = data.phone.strip()
+    if not phone.isdigit():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Enter a valid phone number.")
 
-    # Check email uniqueness
-    if col.find_one({"email": data.email}):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="An account with this email already exists."
-        )
+    otp = f"{random.randint(0, 999999):06d}"
 
-    customer_id = str(uuid.uuid4())
-    hashed = hash_password(data.password)
-
-    doc = {
-        "customerId": customer_id,
-        "name": data.name,
-        "email": data.email,
-        "password": hashed,
-        "location": data.location or "Unknown",
-        "createdAt": datetime.utcnow(),
-    }
-    col.insert_one(doc)
-
-    token = create_access_token({"sub": customer_id})
-    return TokenResponse(
-        access_token=token,
-        customerId=customer_id,
-        name=data.name,
-        email=data.email,
+    otp_col().update_one(
+        {"phone": phone},
+        {"$set": {
+            "phone": phone,
+            "otp": otp,
+            "name": data.name,
+            "expiresAt": datetime.utcnow() + timedelta(minutes=OTP_TTL_MINUTES),
+        }},
+        upsert=True,
     )
 
+    # NOTE: this is a namesake/dev-only OTP flow — no SMS gateway is wired up.
+    # Swap this print + dev_otp response for a real provider (e.g. Twilio/MSG91) in production.
+    print(f"[PRS] OTP for {phone}: {otp}")
+
+    return {"message": "OTP sent successfully.", "dev_otp": otp}
+
 
 # ---------------------------------------------------------------------------
-# POST /login
+# POST /verify-otp
 # ---------------------------------------------------------------------------
-@router.post("/login", response_model=TokenResponse)
-def login(data: CustomerLogin):
-    col = customers_col()
-    customer = col.find_one({"email": data.email})
+@router.post("/verify-otp", response_model=TokenResponse)
+def verify_otp(data: VerifyOTPRequest):
+    phone = data.phone.strip()
+    record = otp_col().find_one({"phone": phone})
 
-    if not customer or not verify_password(data.password, customer["password"]):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password."
-        )
+    if not record or record.get("otp") != data.otp:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid OTP.")
+
+    if record.get("expiresAt") < datetime.utcnow():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="OTP expired. Please request a new one.")
+
+    otp_col().delete_one({"phone": phone})
+
+    customer = customers_col().find_one({"phone": phone})
+    if not customer:
+        name = data.name or record.get("name") or "User"
+        customer = {
+            "customerId": str(uuid.uuid4()),
+            "name": name,
+            "phone": phone,
+            "location": "Unknown",
+            "createdAt": datetime.utcnow(),
+        }
+        customers_col().insert_one(customer)
 
     token = create_access_token({"sub": customer["customerId"]})
     return TokenResponse(
         access_token=token,
         customerId=customer["customerId"],
         name=customer["name"],
-        email=customer["email"],
+        phone=customer["phone"],
     )
 
 
@@ -129,7 +128,7 @@ def get_me(current_customer: dict = Depends(get_current_customer)):
     return CustomerOut(
         customerId=current_customer["customerId"],
         name=current_customer["name"],
-        email=current_customer["email"],
+        phone=current_customer.get("phone", ""),
         location=current_customer.get("location", "Unknown"),
         createdAt=current_customer["createdAt"],
     )

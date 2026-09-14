@@ -23,7 +23,6 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
-      // Check if it's NOT an OTP request (those are pre-login, 401 there just means bad OTP)
       const isAuthRequest = error.config && error.config.url &&
         (error.config.url.includes('/send-otp') || error.config.url.includes('/verify-otp'));
 
@@ -32,8 +31,7 @@ api.interceptors.response.use(
         localStorage.removeItem('token');
         localStorage.removeItem('customerId');
         localStorage.removeItem('userName');
-
-        // No login page to redirect to anymore - surface the sign-in overlay instead.
+        localStorage.removeItem('userEmail');
         window.dispatchEvent(new CustomEvent('auth:required'));
       }
     }
@@ -42,8 +40,8 @@ api.interceptors.response.use(
 );
 
 export const authAPI = {
-  sendOtp: (data) => api.post('/send-otp', data),
-  verifyOtp: (data) => api.post('/verify-otp', data),
+  sendOtp: (data) => api.post('/send-otp', data),      // { email, name? }
+  verifyOtp: (data) => api.post('/verify-otp', data),  // { email, otp, name? }
   getMe: () => api.get('/me'),
 };
 
@@ -60,6 +58,7 @@ export const reviewAPI = {
   addReview: (data) => api.post('/add-review', data),
   updateReview: (reviewId, data) => api.put(`/update-review/${reviewId}`, data),
   deleteReview: (reviewId) => api.delete(`/delete-review/${reviewId}`),
+  getPlatformStats: (productId) => api.get(`/platform-stats/${productId}`),
 };
 
 export const cartAPI = {
@@ -77,6 +76,18 @@ export const wishlistAPI = {
   get: () => api.get('/wishlist'),
   add: (data) => api.post('/wishlist/add', data),
   remove: (productId) => api.delete(`/wishlist/remove/${productId}`),
+};
+
+export const comparisonAPI = {
+  getHousehold: () => api.get('/compare/household'),
+  optimize: (params) => api.get('/compare/optimize', { params }),
+};
+
+export const communityAPI = {
+  invite: (data) => api.post('/community/invite', data),          // { memberName, memberEmail }
+  confirm: (data) => api.post('/community/confirm', data),        // { ownerCustomerId, memberEmail, otp, memberName? }
+  getMembers: () => api.get('/community/members'),
+  removeMember: (email) => api.delete(`/community/members/${encodeURIComponent(email)}`),
 };
 
 export default api;

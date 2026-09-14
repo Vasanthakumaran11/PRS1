@@ -8,17 +8,20 @@ export const AuthProvider = ({ children }) => {
     !!localStorage.getItem('token') && localStorage.getItem('isAuthenticated') === 'true'
   );
   const [userName, setUserName] = useState(localStorage.getItem('userName') || '');
+  const [userEmail, setUserEmail] = useState(localStorage.getItem('userEmail') || '');
   const [customerId, setCustomerId] = useState(localStorage.getItem('customerId') || '');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMessage, setModalMessage] = useState('');
 
-  const login = useCallback(({ access_token, customerId: id, name }) => {
+  const login = useCallback(({ access_token, customerId: id, name, email }) => {
     localStorage.setItem('token', access_token);
     localStorage.setItem('customerId', id);
     localStorage.setItem('userName', name);
+    localStorage.setItem('userEmail', email || '');
     localStorage.setItem('isAuthenticated', 'true');
     setCustomerId(id);
     setUserName(name);
+    setUserEmail(email || '');
     setIsAuthenticated(true);
     setIsModalOpen(false);
     setModalMessage('');
@@ -28,9 +31,11 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('token');
     localStorage.removeItem('customerId');
     localStorage.removeItem('userName');
+    localStorage.removeItem('userEmail');
     localStorage.removeItem('isAuthenticated');
     setIsAuthenticated(false);
     setUserName('');
+    setUserEmail('');
     setCustomerId('');
   }, []);
 
@@ -60,8 +65,10 @@ export const AuthProvider = ({ children }) => {
     authAPI.getMe()
       .then((res) => {
         setUserName(res.data.name);
+        setUserEmail(res.data.email || '');
         setCustomerId(res.data.customerId);
         localStorage.setItem('userName', res.data.name);
+        localStorage.setItem('userEmail', res.data.email || '');
         localStorage.setItem('customerId', res.data.customerId);
       })
       .catch(() => {
@@ -75,6 +82,7 @@ export const AuthProvider = ({ children }) => {
       value={{
         isAuthenticated,
         userName,
+        userEmail,
         customerId,
         login,
         logout,

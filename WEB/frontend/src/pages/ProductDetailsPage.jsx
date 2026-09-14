@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Star, ShoppingCart, X, CheckCircle, ThumbsUp, ChevronRight } from 'lucide-react';
+import { Star, ShoppingCart, X, CheckCircle, ThumbsUp, ChevronRight, Truck, DollarSign, Store, BarChart2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { productAPI, reviewAPI, cartAPI } from '../services/api';
 import { getPlatformBadge, getProductDetailUrl } from '../utils/productUtils';
@@ -24,6 +24,19 @@ const ProductDetailsPage = () => {
   const [selectedSize, setSelectedSize] = useState('');
   const [reviewSort, setReviewSort] = useState('newest');
   const [relatedProducts, setRelatedProducts] = useState([]);
+
+  // Delivery / Price / Platform fields for new review
+  const [deliveryRating, setDeliveryRating] = useState(0);
+  const [deliveryKeyword, setDeliveryKeyword] = useState('');
+  const [priceRating, setPriceRating] = useState(0);
+  const [priceKeyword, setPriceKeyword] = useState('');
+  const [purchasePlatform, setPurchasePlatform] = useState('');
+
+  // Platform stats from reviews
+  const [platformStats, setPlatformStats] = useState([]);
+
+  // Cooldown state
+  const [cooldownMessage, setCooldownMessage] = useState('');
   
   // Auth & Review Edit/Delete states
   const customerId = localStorage.getItem('customerId');
@@ -46,6 +59,12 @@ const ProductDetailsPage = () => {
         setReviews(revRes.data);
         setActiveImage(fetchedProduct.image);
 
+        // Load platform stats (aggregated from reviews)
+        try {
+          const statsRes = await reviewAPI.getPlatformStats(productId);
+          setPlatformStats(statsRes.data || []);
+        } catch (_) { /* ignore */ }
+
         // Fetch related products from same category, excluding current product
         if (fetchedProduct.category) {
           try {
@@ -55,13 +74,13 @@ const ProductDetailsPage = () => {
               .slice(0, 4);
             setRelatedProducts(filteredRel);
           } catch (relErr) {
-            console.error("Error loading related products:", relErr);
+            console.error('Error loading related products:', relErr);
             setRelatedProducts([]);
           }
         }
       } catch (error) {
-        console.error("Error fetching product details:", error);
-        toast.error("Failed to load product details.");
+        console.error('Error fetching product details:', error);
+        toast.error('Failed to load product details.');
       } finally {
         setIsLoading(false);
       }
@@ -139,31 +158,49 @@ const ProductDetailsPage = () => {
       return;
     }
 
+    setCooldownMessage('');
     try {
       await reviewAPI.addReview({
         productId,
         rating: ratingInput,
         review: showDetailedReview ? reviewText : reviewKeyword,
-        keyword: reviewKeyword
+        keyword: reviewKeyword || null,
+        deliveryRating: deliveryRating || null,
+        deliveryKeyword: deliveryKeyword || null,
+        priceRating: priceRating || null,
+        priceKeyword: priceKeyword || null,
+        purchasePlatform: purchasePlatform || null,
       });
 
-      toast.success(`Review Submitted Successfully!`);
-      
-      // Refresh details
-      const [prodRes, revRes] = await Promise.all([
+      toast.success('Review Submitted Successfully!');
+
+      const [prodRes, revRes, statsRes] = await Promise.all([
         productAPI.getById(productId),
-        reviewAPI.getByProduct(productId)
+        reviewAPI.getByProduct(productId),
+        reviewAPI.getPlatformStats(productId),
       ]);
       setProduct(prodRes.data);
       setReviews(revRes.data);
+      setPlatformStats(statsRes.data || []);
 
       setReviewText('');
       setReviewKeyword('');
       setShowDetailedReview(false);
       setRatingInput(5);
+      setDeliveryRating(0);
+      setDeliveryKeyword('');
+      setPriceRating(0);
+      setPriceKeyword('');
+      setPurchasePlatform('');
       setReviewViewMode('read');
     } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed to submit review.");
+      const detail = error.response?.data?.detail || 'Failed to submit review.';
+      if (error.response?.status === 429) {
+        setCooldownMessage(detail);
+        toast.error(detail);
+      } else {
+        toast.error(detail);
+      }
     }
   };
 
@@ -311,12 +348,37 @@ const ProductDetailsPage = () => {
             <div className="bg-gray-50 dark:bg-gray-900 rounded-2xl p-6 border border-gray-100 dark:border-gray-700 mb-8">
               <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-2">Platform Decision Suggestion</h3>
               <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">Add this item to your cart to get the best platform and price suggestions tailored to your budget!</p>
-              <button 
-                  onClick={addToCart}
-                  className="w-full sm:w-auto px-8 py-4 bg-yellow-400 text-gray-900 dark:text-gray-100 rounded-xl font-bold hover:bg-yellow-500 transition-colors shadow-sm flex items-center justify-center"
-                >
+              <div className="flex flex-wrap gap-3">
+                <button
+                    onClick={addToCart}
+                    className="px-8 py-4 bg-yellow-400 text-gray-900 dark:text-gray-100 rounded-xl font-bold hover:bg-yellow-500 transition-colors shadow-sm flex items-center justify-center"
+                  >
                   <ShoppingCart className="w-5 h-5 mr-2" /> Add to Cart
-              </button>
+                </button>
+                <Link
+                  to={`/compare?product=${encodeURIComponent(product.name)}&productId=${product.productId}`}
+                  className="px-8 py-4 bg-gradient-to-r from-teal-600 to-teal-700 text-white rounded-xl font-bold hover:from-teal-700 hover:to-teal-800 transition-all shadow-sm flex items-center justify-center gap-2"
+                >
+                  <BarChart2 className="w-5 h-5" /> Compare Platforms
+                </Link>
+              </div>
+
+              {/* Platform stats from user reviews */}
+              {platformStats.length > 0 && (
+                <div className="mt-5 pt-5 border-t border-gray-200 dark:border-gray-700">
+                  <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Based on buyer reviews</p>
+                  <div className="flex flex-wrap gap-2">
+                    {platformStats.slice(0, 4).map((ps) => (
+                      <div key={ps.platform} className="flex items-center gap-1.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-1.5 text-xs">
+                        <Store className="w-3 h-3 text-teal-600" />
+                        <span className="font-bold text-gray-800 dark:text-gray-200">{ps.platform}</span>
+                        <span className="text-yellow-500 font-bold">★ {ps.avgRating}</span>
+                        {ps.avgDeliveryRating && <span className="text-teal-600 font-semibold"><Truck className="w-2.5 h-2.5 inline" /> {ps.avgDeliveryRating}</span>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Specifications Section */}
@@ -427,7 +489,7 @@ const ProductDetailsPage = () => {
                </div>
                
                <form onSubmit={handleReviewSubmit} className="space-y-8">
-                  {/* Star Rating Area */}
+                  {/* Step 1: Star Rating */}
                   <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700/80 p-6 sm:p-8 rounded-2xl shadow-sm">
                     <label className="block text-base font-bold text-gray-900 dark:text-gray-100 mb-4">1. Rate your overall experience</label>
                     <div className="flex gap-2.5">
@@ -444,7 +506,7 @@ const ProductDetailsPage = () => {
                     </div>
                   </div>
 
-                  {/* Keyword Selection */}
+                  {/* Step 2: Keyword */}
                   <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700/80 p-6 sm:p-8 rounded-2xl shadow-sm">
                     <label className="block text-base font-bold text-gray-900 dark:text-gray-100 mb-4">2. Choose a quick response summarizing your thoughts</label>
                     <div className="flex flex-wrap gap-3">
@@ -461,7 +523,101 @@ const ProductDetailsPage = () => {
                     </div>
                   </div>
 
-                  {/* Detailed Review Option */}
+                  {/* Step 3: Delivery Experience */}
+                  <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700/80 p-6 sm:p-8 rounded-2xl shadow-sm">
+                    <label className="flex items-center gap-2 text-base font-bold text-gray-900 dark:text-gray-100 mb-4">
+                      <Truck className="w-5 h-5 text-teal-600" /> 3. Delivery Experience <span className="text-xs font-normal text-gray-400">(optional)</span>
+                    </label>
+                    <div className="flex gap-2.5 mb-4">
+                      {[1,2,3,4,5].map(star => (
+                        <button
+                          type="button"
+                          key={star}
+                          onClick={() => setDeliveryRating(star)}
+                          className={`p-1 transition-transform hover:scale-110 ${deliveryRating >= star ? 'text-blue-400 drop-shadow-sm' : 'text-gray-300 dark:text-gray-700'}`}
+                        >
+                          <Star className="w-8 h-8 fill-current" />
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {['Fast', 'On Time', 'Late', 'Terrible'].map(kw => (
+                        <button
+                          type="button"
+                          key={kw}
+                          onClick={() => setDeliveryKeyword(kw)}
+                          className={`px-5 py-2 rounded-full border-2 text-sm font-bold transition-all ${deliveryKeyword === kw ? 'bg-blue-600 text-white border-blue-600 shadow-md' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:border-blue-300 hover:bg-blue-50 dark:hover:bg-gray-700'}`}
+                        >
+                          {kw}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Step 4: Price Rating */}
+                  <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700/80 p-6 sm:p-8 rounded-2xl shadow-sm">
+                    <label className="flex items-center gap-2 text-base font-bold text-gray-900 dark:text-gray-100 mb-4">
+                      <DollarSign className="w-5 h-5 text-green-600" /> 4. Price / Value for Money <span className="text-xs font-normal text-gray-400">(optional)</span>
+                    </label>
+                    <div className="flex gap-2.5 mb-4">
+                      {[1,2,3,4,5].map(star => (
+                        <button
+                          type="button"
+                          key={star}
+                          onClick={() => setPriceRating(star)}
+                          className={`p-1 transition-transform hover:scale-110 ${priceRating >= star ? 'text-green-500 drop-shadow-sm' : 'text-gray-300 dark:text-gray-700'}`}
+                        >
+                          <Star className="w-8 h-8 fill-current" />
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {['Excellent Value', 'Fair', 'Overpriced'].map(kw => (
+                        <button
+                          type="button"
+                          key={kw}
+                          onClick={() => setPriceKeyword(kw)}
+                          className={`px-5 py-2 rounded-full border-2 text-sm font-bold transition-all ${priceKeyword === kw ? 'bg-green-600 text-white border-green-600 shadow-md' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:border-green-300 hover:bg-green-50 dark:hover:bg-gray-700'}`}
+                        >
+                          {kw}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Step 5: Platform Purchased From */}
+                  <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700/80 p-6 sm:p-8 rounded-2xl shadow-sm">
+                    <label className="flex items-center gap-2 text-base font-bold text-gray-900 dark:text-gray-100 mb-4">
+                      <Store className="w-5 h-5 text-purple-600" /> 5. Where did you buy this? <span className="text-xs font-normal text-gray-400">(optional)</span>
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        { name: 'Amazon', color: 'bg-orange-500' },
+                        { name: 'Flipkart', color: 'bg-blue-600' },
+                        { name: 'Blinkit', color: 'bg-yellow-500' },
+                        { name: 'Zepto', color: 'bg-purple-600' },
+                        { name: 'Swiggy', color: 'bg-orange-500' },
+                        { name: 'BigBasket', color: 'bg-green-600' },
+                        { name: 'Reliance Digital', color: 'bg-red-600' },
+                        { name: 'Other', color: 'bg-gray-500' },
+                      ].map(({ name: pName, color }) => (
+                        <button
+                          type="button"
+                          key={pName}
+                          onClick={() => setPurchasePlatform(pName)}
+                          className={`px-5 py-2 rounded-full border-2 text-sm font-bold transition-all ${
+                            purchasePlatform === pName
+                              ? `${color} text-white border-transparent shadow-md scale-105`
+                              : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-600 hover:border-gray-300 hover:bg-gray-50'
+                          }`}
+                        >
+                          {pName}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Step 6: Detailed Review */}
                   <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700/80 p-6 sm:p-8 rounded-2xl shadow-inner">
                     <label className="flex items-start sm:items-center cursor-pointer group mb-1">
                       <input 
@@ -483,17 +639,23 @@ const ProductDetailsPage = () => {
                           onChange={(e) => setReviewText(e.target.value)}
                           rows="8" 
                           className="w-full bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-600 rounded-xl px-5 py-5 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none transition-all resize-none text-base text-gray-900 dark:text-gray-100 shadow-inner"
-                          placeholder="Write your honest detailed review here. Be highly descriptive about what you liked or disliked. Your original input acts as crucial guidance for thousands of daily purchasers!"
+                          placeholder="Write your honest detailed review here. Be highly descriptive about what you liked or disliked."
                         />
                       </div>
                     )}
                   </div>
 
+                  {cooldownMessage && (
+                    <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl p-4 text-amber-700 dark:text-amber-400 text-sm font-semibold flex items-center gap-2">
+                      ⏳ {cooldownMessage}
+                    </div>
+                  )}
+
                   <div className="flex gap-4 pt-4">
                     <button type="button" onClick={() => setReviewViewMode('summary')} className="px-8 py-4 bg-transparent border-2 border-gray-300 dark:border-gray-600 font-bold rounded-xl text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-900 transition-colors text-lg">
                       Cancel
                     </button>
-                    <button type="submit" className="flex-1 py-4 bg-teal-700 text-white font-bold rounded-xl hover:bg-teal-800 dark:bg-gray-150 dark:text-gray-900 dark:hover:bg-white transition-all shadow-md text-lg flex justify-center items-center">
+                    <button type="submit" className="flex-1 py-4 bg-teal-700 text-white font-bold rounded-xl hover:bg-teal-800 transition-all shadow-md text-lg flex justify-center items-center">
                       Submit Review <CheckCircle className="ml-2 w-6 h-6" />
                     </button>
                   </div>
@@ -671,6 +833,26 @@ const ProductDetailsPage = () => {
                             {review.keyword && (
                               <span className="text-sm font-bold text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700/80 px-4 py-2 rounded-xl border border-transparent dark:border-gray-600 shadow-sm w-fit">
                                  {review.keyword}
+                              </span>
+                            )}
+
+                            {review.deliveryKeyword && (
+                              <span className="text-xs font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/30 px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 flex items-center gap-1 w-fit">
+                                <Truck className="w-3 h-3" /> {review.deliveryKeyword}
+                                {review.deliveryRating && <span className="ml-1 opacity-75">★{review.deliveryRating}</span>}
+                              </span>
+                            )}
+
+                            {review.priceKeyword && (
+                              <span className="text-xs font-bold text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-950/30 px-3 py-2 rounded-xl border border-green-200 dark:border-green-800 flex items-center gap-1 w-fit">
+                                <DollarSign className="w-3 h-3" /> {review.priceKeyword}
+                                {review.priceRating && <span className="ml-1 opacity-75">★{review.priceRating}</span>}
+                              </span>
+                            )}
+
+                            {review.purchasePlatform && (
+                              <span className="text-xs font-bold text-purple-700 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/30 px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800 flex items-center gap-1 w-fit">
+                                <Store className="w-3 h-3" /> {review.purchasePlatform}
                               </span>
                             )}
 

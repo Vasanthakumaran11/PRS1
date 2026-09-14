@@ -77,11 +77,11 @@ const Footer = () => {
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-teal-600 dark:text-teal-400 flex-shrink-0" />
-                <span>+61 (2) 9876 5432</span>
+                <span>+91 8825798801</span>
               </li>
               <li className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 text-teal-600 dark:text-teal-400 flex-shrink-0 mt-0.5" />
-                <span className="leading-relaxed">Level 12, 100 George St,<br />Sydney NSW 2000, Australia</span>
+                <span className="leading-relaxed">No 16,Thoppupalayam<br/>Perundurai,Erode</span>
               </li>
             </ul>
           </div>
@@ -102,7 +102,7 @@ const Footer = () => {
           </div>
           <div className="flex items-center gap-2 font-semibold text-gray-700 dark:text-gray-300">
             <span className="w-2 h-2 rounded-full bg-green-500"></span>
-            <span>Australia (English)</span>
+            <span>India</span>
           </div>
         </div>
 

@@ -49,3 +49,9 @@ def purchase_preferences_col() -> Collection:
 
 def otp_col() -> Collection:
     return _db["otps"]
+
+def email_otps_col() -> Collection:
+    return _db["email_otps"]
+
+def community_col() -> Collection:
+    return _db["communities"]

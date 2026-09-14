@@ -10,6 +10,7 @@ import CartPage from './pages/CartPage';
 import HelpPage from './pages/HelpPage';
 import ProfilePage from './pages/ProfilePage';
 import TopRatedPage from './pages/TopRatedPage';
+import ComparisonPage from './pages/ComparisonPage';
 import Footer from './components/layout/Footer';
 import AuthModal from './components/auth/AuthModal';
 import { AuthProvider } from './context/AuthContext';
@@ -34,6 +35,7 @@ function App() {
               <Route path="/help" element={<HelpPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/top-rated" element={<TopRatedPage />} />
+              <Route path="/compare" element={<ComparisonPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>

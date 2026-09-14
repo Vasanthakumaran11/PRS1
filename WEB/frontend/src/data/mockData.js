@@ -1,8 +1,8 @@
 export const categories = [
   {
-    id: "electronics",
-    name: "Electronics & Technology",
-    description: "Smartphones, Laptops, Accessories"
+    id: "household",
+    name: "Household & Groceries",
+    description: "Daily essentials, fresh fruits, and vegetables"
   },
   {
     id: "home",
@@ -15,9 +15,9 @@ export const categories = [
     description: "Clothing, Footwear, Accessories"
   },
   {
-    id: "household",
-    name: "Household & Groceries",
-    description: "Daily essentials, fresh fruits, and vegetables"
+    id: "electronics",
+    name: "Electronics & Technology",
+    description: "Smartphones, Laptops, Accessories"
   }
 ];
 

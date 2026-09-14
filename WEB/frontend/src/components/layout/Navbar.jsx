@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Search, ShoppingCart, Menu, X, Package, User, LogOut, MessageSquare, Clock, Tag, ArrowRight } from 'lucide-react';
+import { Search, ShoppingCart, Menu, X, Package, User, LogOut, MessageSquare, Clock, Tag, ArrowRight, Users } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import HelpDropdown from './HelpDropdown';
 import GuideModal from './GuideModal';
+import CommunityConnectModal from '../community/CommunityConnectModal';
 import { mockProducts } from '../../data/mockData';
 import { cartAPI, productAPI } from '../../services/api';
 import { getProductDetailUrl } from '../../utils/productUtils';
@@ -16,6 +17,7 @@ const Navbar = () => {
   const [showSearchResults, setShowSearchResults] = useState(false);
   const [cartCount, setCartCount] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [communityOpen, setCommunityOpen] = useState(false);
   const userName = authUserName || 'User';
 
   // Theme & Language
@@ -288,6 +290,7 @@ const Navbar = () => {
     if (path === '/top-rated' && location.pathname === '/top-rated') return true;
     if (path === '/products' && location.pathname === '/products') return true;
     if (path === '/cart' && location.pathname === '/cart') return true;
+  
     return location.pathname === path;
   };
 
@@ -528,6 +531,16 @@ const Navbar = () => {
                         <User className="w-4 h-4 mr-3" /> {t.profile}
                       </Link>
 
+                      {/* Community Connect */}
+                      <button
+                        onClick={() => { setProfileOpen(false); setCommunityOpen(true); }}
+                        className="w-full text-left px-4 py-3 text-sm hover:bg-teal-50 dark:hover:bg-teal-950/20 flex items-center transition-colors text-teal-700 dark:text-teal-400 font-semibold"
+                      >
+                        <Users className="w-4 h-4 mr-3" /> Community Connect
+                      </button>
+
+                      <div className="h-px bg-gray-100 dark:bg-gray-700 mx-3" />
+
                       {/* Theme & Language Setting */}
                       <div className="px-4 py-2 border-y border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
                         <p className="text-xs font-bold text-gray-400 uppercase mb-2">{t.themeLabel}</p>
@@ -687,6 +700,7 @@ const Navbar = () => {
         isOpen={guideOpen}
         onClose={() => setGuideOpen(false)}
       />
+      <CommunityConnectModal isOpen={communityOpen} onClose={() => setCommunityOpen(false)} />
     </nav>
   );
 };
